@@ -1,0 +1,62 @@
+# Copy to config.toml (gitignored) and edit. Everything has a default, so an
+# empty config.toml is valid. Each key can also come from the environment,
+# which wins: NBAI_PORT=12002, NBAI_WHISPER__DEVICE=CPU, ...
+
+host = "0.0.0.0"
+port = 12001
+# If set, every request but /health needs `Authorization: Bearer <token>`.
+# api_token = ""
+
+[whisper]
+# "openvino" runs on the DG1, or with device = "CPU" on the CPU -- which is
+# also where it falls back to if the GPU is missing, and still twice as fast
+# there as "faster-whisper" (CTranslate2, CPU only).
+backend = "openvino"
+device = "GPU"
+# "" is the backend's default: OpenVINO/whisper-large-v3-turbo-int8-ov on
+# OpenVINO, large-v3-turbo on faster-whisper. The OpenVINO fp16 model is ~10%
+# faster on the DG1 and takes 1.9 GB of VRAM instead of 1.1 GB.
+model = ""
+# faster-whisper only; 0 is every core. 14 beat 28 on the E5-2680 v4.
+cpu_threads = 0
+# Transcriptions at once. On OpenVINO each is another copy of the model.
+workers = 1
+# Seconds without a request before the model leaves memory.
+idle_unload = 600
+# "t2s" converts Chinese to Simplified script only; "tw2sp" also mainland
+# vocabulary; "" leaves the model's output alone.
+opencc = "t2s"
+
+[ocr]
+# OpenVINO on the CPU. The DG1 works but is slower for OCR (see README).
+device = "CPU"
+# ppocrv6-small, ppocrv6-tiny (twice as fast, less accurate) or ppocrv5
+model = "ppocrv6-small"
+workers = 2
+idle_unload = 600
+# Larger images are scaled down to this first. Telegram's own photo limit.
+max_side = 2560
+
+# Upstream LLMs: any OpenAI-compatible endpoint that takes images. They serve
+# /v1/ocr/llm and the OpenAI/Anthropic/Gemini-shaped routes (see README).
+#
+# Which one a request reaches: naming a provider (`name`) picks it with its
+# `model`. Any other model name is passed upstream as it is -- to the provider
+# whose `model` or `models` glob patterns match it, else to the first one -- so
+# clients keep the model names they already use, upstream aliases included.
+#
+# Optional: `models`, `prompt` (what /v1/ocr/llm asks when the request brings
+# none), `timeout` (seconds), `extra_body` (merged into every request).
+
+# [[llm]]
+# name = "proxy"
+# base_url = "http://10.3.3.5:8045/v1"
+# api_key = "..."
+# model = "gemini-2.5-flash"
+# models = ["gemini-*", "claude-*"]
+
+# [[llm]]
+# name = "local"
+# base_url = "http://10.3.3.6:11434/v1"
+# model = "qwen3-vl:8b"
+# models = ["qwen*"]

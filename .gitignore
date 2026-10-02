@@ -8,3 +8,6 @@ tmp
 patches
 .python-version
 uv.lock
+
+# the AI service's settings, keys included
+ai/config.toml

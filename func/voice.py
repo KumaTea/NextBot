@@ -1,30 +1,13 @@
 import random
-import aiohttp
 import asyncio
 import logging
 from typing import Optional
-from urllib.parse import urlencode
-from bot.session import config
-from bot.tools import get_file_link
+from func import ai
 from share.auth import ensure_auth
 from telethon.tl.custom import Message
 from common.info import max_voice_len, max_transcribe_len
 from gpt.data import voice_tag, thinking_emojis, whisper_blacklist
 
-
-def _transcribe_api() -> str:
-    try:
-        return config['ai']['transcribe']
-    except KeyError:
-        return 'http://10.3.3.6:12001/transcribe'
-
-
-TRANSCRIBE_API = _transcribe_api()
-
-# Whisper is loaded on demand on the other machine, so the first request after
-# an idle period pays for the model load -- hence the generous total. Without
-# any timeout at all a dead backend left the 👂 message on screen forever.
-transcribe_timeout = aiohttp.ClientTimeout(total=1800, connect=10)
 
 # What the bot will try to read an audio track out of, best first.
 audio_kinds = ('voice', 'video_note', 'audio', 'video')
@@ -55,18 +38,6 @@ def find_audio(message: Message):
     return None
 
 
-async def transcribe(file_link: str) -> str:
-    # the link carries a token and a path, so it has to be encoded rather than
-    # pasted straight into the query string
-    query = urlencode({'url': file_link})
-    async with aiohttp.ClientSession(timeout=transcribe_timeout) as session:
-        async with session.get(f'{TRANSCRIBE_API}?{query}') as resp:
-            body = await resp.text()
-            if resp.status != 200:
-                raise RuntimeError(f'transcribe returned {resp.status}: {body[:200]}')
-            return body
-
-
 async def transcribe_into(inform: Message, media) -> Message:
     """
     Transcribe `media`, reporting progress and result into `inform`.
@@ -75,14 +46,9 @@ async def transcribe_into(inform: Message, media) -> Message:
     command, so both report failures the same way.
     """
     try:
-        file_link = await get_file_link(media)
-    except Exception as e:
-        logging.exception('[func_voice]\tCould not build a file link')
-        # the Bot API refuses files over 20 MB, and says so
-        return await inform.edit(f'拿不到这段音频捏（{e}）')
-
-    try:
-        text = await transcribe(file_link)
+        text = await ai.transcribe(media)
+    except ai.TooBig as e:
+        return await inform.edit(f'文件太大了捏（{e}）')
     except (asyncio.TimeoutError, TimeoutError):
         logging.warning('[func_voice]\tTranscription timed out')
         return await inform.edit('识别超时了捏')

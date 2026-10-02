@@ -1,31 +1,56 @@
+import random
+import logging
+from typing import Optional
+
+from func import ai
 from share.auth import ensure_auth
-from func.media_task import queue
+from gpt.data import thinking_emojis
 from telethon.tl.custom import Message
 
 
-CJK = {'ch', 'korean', 'japan', 'chinese_cht'}
-LATIN = {'en', 'fr', 'german'}
-SUPPORT = CJK | LATIN
+# Telegram's limit, less room for the cut marker
+max_text = 4000
+
+
+def find_image(message: Optional[Message]):
+    """A photo, or an image sent as a file (static stickers included), or None."""
+    if not message:
+        return None
+    if message.photo:
+        return message.photo
+    document = message.document
+    if document and (document.mime_type or '').startswith('image/'):
+        return document
+    return None
+
+
+def fit(text: str) -> str:
+    return text if len(text) <= max_text else text[:max_text] + '\n……'
+
+
+async def image_command(event, run, empty: str) -> Message:
+    """
+    Shared by /ocr and /cap: find the image, show we are on it, and put the
+    result -- or why there is none -- in the same message.
+    """
+    reply = await event.get_reply_message()
+    media = find_image(reply) or find_image(event.message)
+    if not media:
+        return await event.reply('请回复一张图片。')
+
+    inform = await event.reply(random.choice(thinking_emojis) + '👀')
+    try:
+        text = (await run(media)).strip()
+    except ai.TooBig as e:
+        return await inform.edit(f'图片太大了捏（{e}）')
+    except Exception:
+        logging.exception('[func_image]\tRecognition failed')
+        return await inform.edit('识别失败了捏')
+    # raw text: OCR output is full of the characters markdown would eat
+    return await inform.edit(fit(text) if text else empty, parse_mode=None)
 
 
 @ensure_auth
 async def command_ocr(event) -> Message:
-    reply = await event.get_reply_message()
-    if not (reply and reply.photo):
-        return await event.respond('请回复一张图片。')
-
-    text = event.raw_text
-    lang = 'ch'
-    inform_text = '正在识别中，请稍候。本功能运行在性能孱弱的路由器上，请耐心等待。'
-    if len(text.split()) > 1:
-        arg = text.split()[1].lower()
-        if arg in SUPPORT:
-            lang = arg
-            inform_text += f'\n使用语言参数 `{lang}`。'
-        else:
-            inform_text += f'\n未知的语言参数(`{SUPPORT=}`)，使用默认值 `ch`。'
-
-    inform = await event.respond(inform_text)
-    if not await queue('ocr', event.chat_id, reply.id, inform.id, lang):
-        return await inform.edit('识别服务没有响应，请稍后再试。')
-    return inform
+    """/ocr -- the text in the replied-to image."""
+    return await image_command(event, ai.ocr, '没有识别到文字捏')

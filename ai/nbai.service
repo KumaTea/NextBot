@@ -1,0 +1,23 @@
+[Unit]
+Description=NextBot AI service (speech to text, OCR)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kuma
+Group=kuma
+# /dev/dri/renderD128, the DG1
+SupplementaryGroups=render
+WorkingDirectory=/home/kuma/NextBot/ai
+Environment=HOME=/home/kuma
+Environment=UV_CACHE_DIR=/home/kuma/.cache/uv
+Environment="PATH=/home/kuma/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# model downloads, first use only
+Environment=HF_ENDPOINT=https://hf-mirror.com
+ExecStart=/home/kuma/.local/bin/uv run python -m nbai
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

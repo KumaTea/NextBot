@@ -66,8 +66,6 @@ bot_commands = {
     'transcribe': ['transcribe', 'stt'],
 }
 
-MEDIA_BOT_CMD = 'python3 mediabot.py >> /tmp/media.log 2>&1'
-
 TWITTER_USER_AGENT = (
     # 'Twitterbot/1.0'
     'TelegramBot (like TwitterBot)'

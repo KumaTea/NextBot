@@ -1,0 +1,38 @@
+# A project of its own, not a member of the bot's: it runs on another machine
+# and shares no code with it. `uv run` from this directory syncs the venv
+# against this file first, so the deployed environment cannot drift from it.
+[project]
+name = "nextbot-ai"
+version = "2.0.0"
+description = "Speech-to-text and OCR service for NextBot"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    # form fields and file uploads
+    "python-multipart",
+    # TOML settings source
+    "pydantic-settings>=2.4",
+    "httpx",
+    # Whisper on the DG1. Pins openvino and openvino-tokenizers to its own
+    # release; held to one minor line since GPU behaviour moves with it.
+    "openvino-genai>=2026.4.1,<2026.5",
+    # The CPU backend -- and either way, its PyAV decoder and Silero VAD.
+    "faster-whisper>=1.2.1",
+    # av 19 dropped the open() argument faster-whisper 1.2.1 passes, which
+    # fails every decode.
+    "av<19",
+    # PP-OCRv6 small/tiny and PP-OCRv5. Its onnxruntime dependency stays: the
+    # VAD runs on it. OCR itself runs on OpenVINO (nbai/ovsession.py).
+    "onnxocr>=4,<5",
+    # multimodal OCR, against any OpenAI-compatible endpoint
+    "openai>=2",
+    # Traditional -> Simplified. The pure-Python reimplementation rather than
+    # the C++ `opencc` binding, which does not ship a wheel for every Python.
+    "opencc-python-reimplemented",
+]
+
+# nbai is imported from the working directory, not installed, so there is
+# nothing here for uv to build.
+[tool.uv]
+package = false
