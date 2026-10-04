@@ -25,6 +25,7 @@ import asyncio
 import base64
 import functools
 import json
+import logging
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -34,12 +35,14 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from nbai import services
+from nbai.config import settings
 from nbai.lazy import LoadError
 from nbai.media import decode_image, fetch_bytes
 from nbai.vision import PARAMS, data_url
 
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 OCR_ONLY = 'ocr'
 # listed for clients that pick a speech model from /v1/models; any name works
@@ -161,18 +164,56 @@ async def _ask(model: str, messages: list[dict], params: dict, stream: bool) -> 
     return Ask(model, messages, params, stream, images)
 
 
-async def _answer(ask: Ask) -> Answer:
+OCR_MODES = ('context', 'append', 'off')
+OCR_NOTE = (
+    'For reference, OCR read this text in the image above. It may contain '
+    'recognition errors; use it only where it helps, and answer exactly as '
+    'instructed above.\n"""\n{text}\n"""'
+)
+
+
+def _ocr_mode(request: Request) -> str:
+    """The configured mode, or the request's own in an X-NBAI-OCR header."""
+    mode = (request.headers.get('x-nbai-ocr') or settings.ocr.chat_mode).lower()
+    if mode not in OCR_MODES:
+        raise HTTPException(400, f'X-NBAI-OCR must be one of {OCR_MODES}')
+    return mode
+
+
+def _from_reading(text: str, reading) -> Answer:
+    usage = reading.usage or {}
+    return Answer(text, reading.model, reading.finish_reason or 'stop',
+                  usage.get('prompt_tokens', 0), usage.get('completion_tokens', 0))
+
+
+async def _answer(ask: Ask, request: Request) -> Answer:
     if ask.model == OCR_ONLY:
         if not ask.images:
             raise HTTPException(400, 'model "ocr" needs an image in the last user message')
         r = await services.recognize(ask.images, None)
         return Answer('\n\n'.join(p['text'] for p in r.pages if p['text']), OCR_ONLY, 'stop')
-    r = await services.recognize(ask.images, services.llm.complete(ask.messages, ask.model, **ask.params))
-    if r.llm is None:
-        return Answer(r.text, ask.model, 'stop')
-    usage = r.llm.usage or {}
-    return Answer(r.text, r.llm.model, r.llm.finish_reason or 'stop',
-                  usage.get('prompt_tokens', 0), usage.get('completion_tokens', 0))
+
+    mode = _ocr_mode(request) if ask.images else 'off'
+    if mode == 'append':
+        # both at once, the OCR text tagged on after the answer
+        r = await services.recognize(ask.images, services.llm.complete(ask.messages, ask.model, **ask.params))
+        return _from_reading(r.text, r.llm) if r.llm else Answer(r.text, ask.model, 'stop')
+
+    if mode == 'context':
+        # OCR first, handed to the LLM as a note; the answer is the LLM's
+        # alone, so a prompt that wants exactly "是" or a tag list gets it
+        try:
+            pages = [await services.read_page(img) for img in ask.images]
+            text = '\n\n'.join(p['text'] for p in pages if p['text'])
+        except Exception as e:  # noqa -- OCR is a help here, not a requirement
+            log.warning(f'OCR for context failed: {services.error_text(e)}')
+            text = ''
+        if text.strip():
+            ask.messages[max(i for i, m in enumerate(ask.messages) if m['role'] == 'user')]['content'].append(
+                {'type': 'text', 'text': OCR_NOTE.format(text=text)})
+
+    reading = await services.llm.complete(ask.messages, ask.model, **ask.params)
+    return _from_reading(reading.text, reading)
 
 
 async def _model_ids() -> list[str]:
@@ -205,7 +246,7 @@ async def openai_chat(request: Request):
         messages.append({'role': role, 'content': content if isinstance(content, str) else list(content)})
     params = {k: body.get(k) for k in PARAMS}
     ask = await _ask(body.get('model') or '', messages, params, bool(body.get('stream')))
-    a = await _answer(ask)
+    a = await _answer(ask, request)
 
     rid, created = f'chatcmpl-{uuid.uuid4().hex}', int(time.time())
     usage = {'prompt_tokens': a.prompt_tokens, 'completion_tokens': a.completion_tokens,
@@ -313,7 +354,7 @@ async def anthropic_messages(request: Request):
     params = {'max_tokens': body.get('max_tokens'), 'temperature': body.get('temperature'),
               'top_p': body.get('top_p'), 'stop': body.get('stop_sequences')}
     ask = await _ask(body.get('model') or '', messages, params, bool(body.get('stream')))
-    a = await _answer(ask)
+    a = await _answer(ask, request)
 
     stop = 'max_tokens' if a.finish == 'length' else 'end_turn'
     usage = {'input_tokens': a.prompt_tokens, 'output_tokens': a.completion_tokens}
@@ -391,7 +432,7 @@ async def gemini_generate(target: str, request: Request):
               'stop': _either(config, 'stopSequences', 'stop_sequences')}
     stream = method == 'streamGenerateContent'
     ask = await _ask(model, messages, params, stream)
-    a = await _answer(ask)
+    a = await _answer(ask, request)
 
     resp = {
         'candidates': [{'content': {'parts': [{'text': a.text}], 'role': 'model'},

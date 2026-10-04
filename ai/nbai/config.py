@@ -31,13 +31,18 @@ class WhisperSettings(BaseModel):
     # A Hugging Face repo or a local directory; '' is the backend's default,
     # OpenVINO/whisper-large-v3-turbo-int8-ov or large-v3-turbo.
     model: str = ''
-    # faster-whisper only. 0 is every core the machine has.
+    # faster-whisper only. 0 is half the logical CPUs, i.e. the physical cores.
     cpu_threads: int = 0
     # Transcriptions that may run at once. On OpenVINO each one is a separate
     # copy of the model in memory.
     workers: int = 1
     # Seconds without a request before the model is dropped from memory.
     idle_unload: int = 600
+    # OpenVINO only: keep the GPU-compiled model on disk (cache_dir/whisper).
+    # It is a second copy of the weights, ~0.9 GB for int8, and takes a load
+    # from ~3.5 s to ~1.4 s. Off: the GPU driver's own kernel cache
+    # (~/.cache/neo_compiler_cache, a few MB) already does most of the work.
+    compile_cache: bool = False
     # Traditional -> Simplified for Chinese transcripts, '' to keep the model's
     # output. 't2s' only changes the script (軟體 -> 软体); 'tw2sp' also moves
     # vocabulary to mainland usage (軟體 -> 软件).
@@ -54,6 +59,18 @@ class OCRSettings(BaseModel):
     # Larger images are scaled down to this before OCR (boxes come back in
     # the original's coordinates). Telegram's own photo limit is 2560.
     max_side: int = 2560
+    # Next to an LLM's description, OCR text shorter than this (not counting
+    # whitespace) is left out of the combined answer: a watermark, a
+    # username, a stray UI label. OCR on its own always returns everything.
+    min_chars_with_llm: int = 10
+    # How the OpenAI/Anthropic/Gemini-shaped chat routes use OCR on images:
+    # 'context' hands the text to the LLM as a note and returns its answer
+    # alone; 'append' tags it on after the answer, as /v1/ocr/llm does;
+    # 'off' is a plain LLM proxy. A request can pick with X-NBAI-OCR.
+    # Measured on MaiBot's own prompts: 'append' broke answers that must be
+    # exactly 是/否 or a tag list and blew 100-char descriptions up to ~570;
+    # 'context' kept every format and used the text more precisely.
+    chat_mode: Literal['context', 'append', 'off'] = 'context'
 
 
 # What /v1/ocr/llm asks when the request brings no prompt of its own. Local

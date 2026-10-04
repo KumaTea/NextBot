@@ -84,12 +84,12 @@ class OpenVINOWhisper:
         import openvino_genai
         path = _model_dir(cfg.model or DEFAULT_MODELS['openvino'])
         self.device = pick_device(cfg.device)
-        cache = str(settings.cache_dir / 'whisper')
+        props = {'CACHE_DIR': str(settings.cache_dir / 'whisper')} if cfg.compile_cache else {}
         # A pipeline is not safe to share between threads, so each worker
         # gets its own -- which on the GPU is its own copy in VRAM.
         self._pipes = queue.SimpleQueue()
         for _ in range(max(1, cfg.workers)):
-            self._pipes.put(openvino_genai.WhisperPipeline(path, self.device, CACHE_DIR=cache))
+            self._pipes.put(openvino_genai.WhisperPipeline(path, self.device, **props))
 
     def __call__(self, audio: np.ndarray, language: str | None = None,
                  prompt: str | None = None) -> tuple[str, str | None]:
@@ -118,8 +118,13 @@ class FasterWhisper:
     def __init__(self, cfg: WhisperSettings):
         from faster_whisper import WhisperModel
         self.device = 'CPU'
-        # CTranslate2 defaults to 4 threads whatever the machine has
-        threads = cfg.cpu_threads or os.cpu_count() or 4
+        # CTranslate2 defaults to 4 threads whatever the machine has. One per
+        # physical core, not per logical CPU: a hyper-thread shares its
+        # core's vector units, so it adds no arithmetic -- only another share
+        # of every barrier to wait on. 28 threads took 34.5 s where 14 took
+        # 20.9 s on the E5-2680 v4. Half the logical CPUs is the physical
+        # cores wherever there is SMT, which on x86 servers is nearly always.
+        threads = cfg.cpu_threads or max(1, (os.cpu_count() or 8) // 2)
         # CTranslate2 quantises at load time, so the published float16
         # checkpoint is taken as-is and runs int8 with float32 activations
         self._model = WhisperModel(

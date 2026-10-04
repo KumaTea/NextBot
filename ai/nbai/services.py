@@ -142,5 +142,7 @@ async def recognize(images: list[np.ndarray], ask: Awaitable[Reading] | None) ->
             raise results['llm']
         raise HTTPException(502, out.errors)
     ocr_text = '\n\n'.join(p['text'] for p in out.pages if p['text'])
+    if out.llm and len(''.join(ocr_text.split())) < settings.ocr.min_chars_with_llm:
+        ocr_text = ''  # noise beside a description; still in out.pages
     out.text = combine(out.llm.text if out.llm else None, ocr_text)
     return out

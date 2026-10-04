@@ -15,6 +15,8 @@ Environment=UV_CACHE_DIR=/home/kuma/.cache/uv
 Environment="PATH=/home/kuma/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # model downloads, first use only
 Environment=HF_ENDPOINT=https://hf-mirror.com
+# Outside the checkout, so no git operation can take the keys with it.
+Environment=NBAI_CONFIG=/home/kuma/.config/nbai/config.toml
 ExecStart=/home/kuma/.local/bin/uv run python -m nbai
 Restart=always
 RestartSec=3

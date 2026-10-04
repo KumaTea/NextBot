@@ -17,12 +17,16 @@ device = "GPU"
 # OpenVINO, large-v3-turbo on faster-whisper. The OpenVINO fp16 model is ~10%
 # faster on the DG1 and takes 1.9 GB of VRAM instead of 1.1 GB.
 model = ""
-# faster-whisper only; 0 is every core. 14 beat 28 on the E5-2680 v4.
+# faster-whisper only; 0 is the physical cores (half the logical CPUs).
+# Hyper-threads only slow it down: 14 threads beat 28 on the E5-2680 v4.
 cpu_threads = 0
 # Transcriptions at once. On OpenVINO each is another copy of the model.
 workers = 1
 # Seconds without a request before the model leaves memory.
 idle_unload = 600
+# Keep the GPU-compiled model on disk: ~0.9 GB more, and a load drops from
+# ~3.5 s to ~1.4 s.
+compile_cache = false
 # "t2s" converts Chinese to Simplified script only; "tw2sp" also mainland
 # vocabulary; "" leaves the model's output alone.
 opencc = "t2s"
@@ -36,6 +40,15 @@ workers = 2
 idle_unload = 600
 # Larger images are scaled down to this first. Telegram's own photo limit.
 max_side = 2560
+# Beside an LLM's description, shorter OCR text (whitespace not counted) is
+# dropped from the combined answer. /v1/ocr always returns everything.
+min_chars_with_llm = 10
+# How the OpenAI/Anthropic/Gemini-shaped chat routes use OCR on images:
+# "context" hands the text to the LLM as a note and returns only its answer,
+# in whatever format the prompt asked for; "append" tags it on after the
+# answer like /v1/ocr/llm; "off" is a plain LLM proxy. Per request: header
+# X-NBAI-OCR.
+chat_mode = "context"
 
 # Upstream LLMs: any OpenAI-compatible endpoint that takes images. They serve
 # /v1/ocr/llm and the OpenAI/Anthropic/Gemini-shaped routes (see README).

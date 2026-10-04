@@ -11,3 +11,5 @@ uv.lock
 
 # the AI service's settings, keys included
 ai/config.toml
+# dumped into the working directory by Intel's GPU compiler when a kernel fails
+kernel.errors.txt

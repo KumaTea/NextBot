@@ -52,9 +52,13 @@ the official `openai`, `anthropic` and `google-genai` SDKs.
 | Anthropic | `http://10.3.3.6:12001` | `/v1/messages` |
 | Gemini | `http://10.3.3.6:12001` | `/v1beta/models/{model}:generateContent`, `:streamGenerateContent` |
 
-- Images in the last user message go to PP-OCR while the conversation goes to
-  the upstream LLM, and the reply is combined as above. No images: a plain LLM
-  proxy.
+- Images in the last user message are read by PP-OCR first, and the text goes
+  to the upstream LLM as a note beside the image; the reply is the LLM's alone,
+  in whatever format the prompt asked for. (Tagging `[OCR] ...` on after the
+  answer, as `/v1/ocr/llm` does, broke MaiBot prompts that must answer exactly
+  是/否 or a tag list, and quintupled its 100-character image descriptions.)
+  `chat_mode` in `[ocr]`, or an `X-NBAI-OCR: context|append|off` header, picks
+  another way. No images: a plain LLM proxy.
 - `model` is passed upstream as named (`gemini-3.8-flash-high` reaches the
   upstream as exactly that), routed by the `[[llm]]` entries' `models`
   patterns. A provider's own name picks it with its configured model. `ocr`
@@ -72,13 +76,15 @@ the official `openai`, `anthropic` and `google-genai` SDKs.
 ## Configuration
 
 `config.toml` beside this file (gitignored; start from
-`config.example.toml`), overridable from the environment as
+`config.example.toml`), or wherever `NBAI_CONFIG` points -- the systemd unit
+uses `~/.config/nbai/config.toml`, outside the checkout, so no git operation
+can take the keys with it. Every key can be overridden from the environment as
 `NBAI_<KEY>` / `NBAI_<SECTION>__<KEY>`. LLM endpoints and keys live there, as
 `[[llm]]` entries.
 
 Models load on first use and are dropped after `idle_unload` seconds without a
-request. The first request after that pays the load: ~6 s for whisper, ~1.5 s
-for OCR, with the compiled-model cache (`~/.cache/nbai`) warm. Dropping a
+request. The first request after that pays the load: ~3.5 s for whisper
+(~1.4 s with `compile_cache`, at the cost of ~0.9 GB on disk), ~1 s for OCR. Dropping a
 model frees all of its VRAM, but not quite all of its RAM: once a runtime has
 been used, OpenVINO keeps ~0.2 GB of state per device for the life of the
 process (measured flat over repeated load/unload cycles, so not a leak). The
