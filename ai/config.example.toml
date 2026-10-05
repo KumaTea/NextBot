@@ -32,10 +32,11 @@ compile_cache = false
 opencc = "t2s"
 
 [ocr]
-# OpenVINO on the CPU. The DG1 works but is slower for OCR (see README).
-device = "CPU"
-# ppocrv6-small, ppocrv6-tiny (twice as fast, less accurate) or ppocrv5
+# RapidOCR on OpenVINO, on the CPU; the DG1 is slower for OCR (see README).
+# ppocrv6-small, ppocrv6-tiny (twice as fast, less accurate) or ppocrv5.
+# v6 small ships with RapidOCR; the others download on first use.
 model = "ppocrv6-small"
+# Images read at once. Each worker is its own copy of the models.
 workers = 2
 idle_unload = 600
 # Larger images are scaled down to this first. Telegram's own photo limit.

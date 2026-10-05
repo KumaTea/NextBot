@@ -17,7 +17,6 @@ from dataclasses import dataclass
 import numpy as np
 
 from nbai.config import WhisperSettings, settings
-from nbai.ovsession import pick_device
 
 
 log = logging.getLogger(__name__)
@@ -77,6 +76,16 @@ def _model_dir(repo: str) -> str:
         pass
     log.info(f'Downloading {repo}')
     return snapshot_download(repo)
+
+
+def pick_device(wanted: str) -> str:
+    """`wanted` if OpenVINO can see it, else the CPU -- loudly."""
+    import openvino as ov
+    available = ov.Core().available_devices
+    if wanted.split('.')[0].upper() in {d.split('.')[0] for d in available}:
+        return wanted
+    log.warning(f'OpenVINO device {wanted} is not available (have {available}); using CPU')
+    return 'CPU'
 
 
 class OpenVINOWhisper:

@@ -22,9 +22,10 @@ dependencies = [
     # av 19 dropped the open() argument faster-whisper 1.2.1 passes, which
     # fails every decode.
     "av<19",
-    # PP-OCRv6 small/tiny and PP-OCRv5. Its onnxruntime dependency stays: the
-    # VAD runs on it. OCR itself runs on OpenVINO (nbai/ovsession.py).
-    "onnxocr>=4,<5",
+    # PP-OCRv6 small/tiny and PP-OCRv5, on its OpenVINO engine; openvino
+    # itself comes from openvino-genai. Settings reach into its config keys
+    # and logger (nbai/ocr.py), so it is held to one minor line.
+    "rapidocr>=3.9.2,<3.10",
     # multimodal OCR, against any OpenAI-compatible endpoint
     "openai>=2",
     # Traditional -> Simplified. The pure-Python reimplementation rather than

@@ -50,9 +50,8 @@ class WhisperSettings(BaseModel):
 
 
 class OCRSettings(BaseModel):
-    # Any OpenVINO device, but the CPU is faster than the DG1 here; see
-    # ovsession.py for the measurements.
-    device: str = 'CPU'
+    # OpenVINO on the CPU, always: RapidOCR's OpenVINO engine compiles for
+    # nothing else, and the DG1 was slower anyway (see README).
     model: Literal['ppocrv6-small', 'ppocrv6-tiny', 'ppocrv5'] = 'ppocrv6-small'
     workers: int = 2
     idle_unload: int = 600

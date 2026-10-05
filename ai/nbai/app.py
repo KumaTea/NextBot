@@ -26,9 +26,9 @@ from nbai.config import settings
 from nbai.lazy import LoadError
 
 
-# A handler of our own rather than the root logger's: importing onnxocr runs
-# logging.basicConfig(level=WARNING, force=True), which would otherwise
-# silence everything here from the first OCR request on.
+# A handler of our own rather than the root logger's, so a library that
+# reconfigures logging on import (onnxocr, once, ran basicConfig with
+# force=True) cannot silence everything here.
 log = logging.getLogger('nbai')
 _handler = logging.StreamHandler()
 _handler.setFormatter(logging.Formatter(

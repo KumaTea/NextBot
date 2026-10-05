@@ -84,7 +84,7 @@ can take the keys with it. Every key can be overridden from the environment as
 
 Models load on first use and are dropped after `idle_unload` seconds without a
 request. The first request after that pays the load: ~3.5 s for whisper
-(~1.4 s with `compile_cache`, at the cost of ~0.9 GB on disk), ~1 s for OCR. Dropping a
+(~1.4 s with `compile_cache`, at the cost of ~0.9 GB on disk), ~2 s for OCR (one copy of the models per worker). Dropping a
 model frees all of its VRAM, but not quite all of its RAM: once a runtime has
 been used, OpenVINO keeps ~0.2 GB of state per device for the life of the
 process (measured flat over repeated load/unload cycles, so not a leak). The
@@ -95,8 +95,9 @@ service idles at ~90 MB before first use and ~0.5 GB of heap after it.
 - **Whisper on the DG1**: OpenVINO GenAI's `WhisperPipeline` on
   `OpenVINO/whisper-large-v3-turbo-int8-ov`, with faster-whisper's Silero VAD
   in front. If OpenVINO cannot see the GPU, it runs on the CPU instead.
-- **OCR on the CPU**: onnxocr's PP-OCRv6 small, executed by OpenVINO instead
-  of onnxruntime (`nbai/ovsession.py`): the same text with ~40% less CPU time.
+- **OCR on the CPU**: PP-OCRv6 small through RapidOCR's OpenVINO engine, with
+  onnxocr's detector settings so the text matches what onnxocr gave. OpenVINO
+  gave the same text as onnxruntime with ~40% less CPU time.
   The DG1 loses here, whichever way it is driven -- see below.
 
 Measured on the box, E5-2680 v4 (14C/28T) against the DG1 (4 GB), October 2026:
