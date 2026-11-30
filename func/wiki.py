@@ -7,6 +7,7 @@ from datetime import datetime
 from urllib.parse import quote
 from dataclasses import dataclass
 from share.auth import ensure_auth
+from bot.session import get_http_session
 from gpt.tools import trim_command
 from telethon.tl.custom import Message
 
@@ -19,14 +20,15 @@ class Wiki:
 
 KumaPedia = Wiki([], datetime.now())
 SITEMAP_URL = 'https://wiki.kmtea.eu/start?do=index'
+wiki_timeout = aiohttp.ClientTimeout(total=15, connect=5)
 
 symbol_pattern = re.compile(r'[!@#$%^&*()_+={}\[\]:;"\'<>,.?/\|`~]')
 
 
 async def aget(url: str) -> tuple[str, int]:
-    async with aiohttp.ClientSession() as session:
-        async with session.get(url) as resp:
-            return await resp.text(), resp.status
+    session = get_http_session()
+    async with session.get(url, timeout=wiki_timeout) as resp:
+        return await resp.text(), resp.status
 
 
 async def fetch_wiki():

@@ -1,7 +1,6 @@
 import os
 
-# Single-sourced from the shared submodule: these were duplicated here and had
-# already drifted apart (this copy still claimed Chrome 122).
+# Single-sourced from the shared submodule.
 from share.data import url_regex, USER_AGENT  # noqa: F401
 
 
@@ -13,60 +12,25 @@ else:
     pwd = '/home/kuma/bots/rbsk'
     TEMP_DIR = '/dev/shm'
 
-# REBOOT_CMD = "killall python3; killall tail"
-REBOOT_CMD = (
-    "kill $(ps aux | grep python3 | head -n 1 | awk '{print $2}'); "
-    "kill $(ps aux | grep tail | head -n 1 | awk '{print $2}')"
-)
-
 cmd_re = r'^/\w+(@\w+)?[\s\n]'
 start_user_re = r'^@[\w_]+:?\s?'
 
-dm_start = (
-    'Thank you for using Kuma Next bot!\n'
-    'You may see commands sending "/help".'
-)
-dm_help = (
-    '/start: wake me up\n'
-    '/help: display this message\n'
-    '/ping: check for delay\n'
-    '/say: say something\n'
-)
-unknown_message = "I can't understand your message or command. You may try /help."
-
 gpt_data_dir = os.path.join(pwd, 'data/gpt')
-gpt_users_file = os.path.join(gpt_data_dir, 'users.txt')
+gpt_usage_file = os.path.join(gpt_data_dir, 'usage.json')
 msg_data_dir = os.path.join(pwd, 'data/msg')
-
-group_help = (
-    '/rp: repeat\n'
-    '/title: manage titles\n'
-    '`/help poll`: show poll help\n'
-    '/ping: check for delay\n'
-    '/debug: display debug info\n'
-)
-
-gpt_auth_info = (
-    '本 bot 由不愿透露姓名的网友赞助，'
-    '你目前还不在名单中，'
-    '请等待一位管理员批准申请……'
-)
-
-bot_debug_info = (
-    '本 bot 现正升级调试中，请稍后再调用。'
-    '升级内容详见 [GitHub](https://github.com/KumaTea/NextBot)'
-)
+gemini_data_dir = os.path.join(pwd, 'data/gemini')
+gemini_db_file = os.path.join(gemini_data_dir, 'conversations.db')
+telegraph_data_dir = os.path.join(pwd, 'data/telegraph')
+telegraph_account_file = os.path.join(telegraph_data_dir, 'account.json')
 
 bot_commands = {
     'chat': ['chat'],
-    'smart': ['smart'],
-    'debate': ['debate'],
+    'gemini': [
+        'gemini',
+        'h', 'hh', 'hhi', 'hm', 'hmi', 'hl', 'hlo',
+        'ne', 'neh', 'nehi', 'nem', 'nemi', 'nel', 'nelo',
+    ],
     'ocr': ['ocr'],
     'cap': ['cap'],
     'transcribe': ['transcribe', 'stt'],
 }
-
-TWITTER_USER_AGENT = (
-    # 'Twitterbot/1.0'
-    'TelegramBot (like TwitterBot)'
-)

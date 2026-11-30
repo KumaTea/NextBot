@@ -1,6 +1,7 @@
 import uuid
 import random
 import asyncio
+import functools
 from typing import Callable
 from common.info import max_dialog
 from telethon.tl.custom import Message
@@ -42,11 +43,7 @@ async def get_dialog(client: Client, message: Message) -> list[Message]:
 
 
 def gen_uuid(length: int = 4) -> str:
-    """
-    Generate a random UUID string.
-    :param length: The length of the UUID string.
-    :return: A random UUID string.
-    """
+    """Generate a short random UUID string."""
     return str(uuid.uuid4())[:length]
 
 
@@ -59,8 +56,8 @@ def retry_on_flood(tries: int = 1):
         slept through.
     """
     def decorator(func: Callable):
+        @functools.wraps(func)
         async def wrapper(*args, **kwargs):
-            # tries counts retries, so the first attempt is on top of it
             for attempt in range(tries + 1):
                 try:
                     return await func(*args, **kwargs)

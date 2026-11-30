@@ -10,7 +10,7 @@ if os.name == 'posix':
         pass
 
 from bot.starting import starting
-from bot.stopping import stopping
+from bot.stopping import aclose, stopping
 from bot.session import bot, logging, BOT_TOKEN
 
 
@@ -20,8 +20,10 @@ async def main():
     try:
         await bot.run_until_disconnected()
     finally:
-        # while the loop is still alive, so background tasks can be cancelled
+        # while the loop is still alive, so background tasks and async clients
+        # can be cancelled and closed cleanly
         stopping()
+        await aclose()
         await bot.disconnect()
 
 

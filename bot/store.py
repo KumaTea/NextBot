@@ -3,17 +3,20 @@ import copy
 import pickle
 import asyncio
 import logging  # bot.session imported bot.store
+from datetime import datetime, timezone
 from telethon.tl.custom import Message
 from common.data import msg_data_dir
 
 
-# Pickling the whole store takes as long as the store is big, and it happens on
-# the event loop, so it is done on a timer rather than after every reply.
+# Pickling the whole store takes as long as the store is big, so it is done on
+# a timer off the event loop rather than after every reply.
 autosave_interval = 60  # seconds
 prune_interval = 30 * 60  # seconds
 
 max_chats = 100
 max_msgs_per_chat = 10000
+
+_EPOCH_MIN = datetime.min.replace(tzinfo=timezone.utc)
 
 
 def detached(msg: Message) -> Message:
@@ -28,6 +31,14 @@ def detached(msg: Message) -> Message:
     clone._client = None
     clone._reply_message = None
     return clone
+
+
+def _dump_pickle(snapshot: dict[int, dict[int, Message]], path: str):
+    os.makedirs(os.path.dirname(path) or msg_data_dir, exist_ok=True)
+    tmp = f'{path}.tmp'
+    with open(tmp, 'wb') as f:
+        pickle.dump(snapshot, f)
+    os.replace(tmp, path)
 
 
 class MsgStore:
@@ -62,11 +73,11 @@ class MsgStore:
         cleared = 0
         if len(self.msgs) > max_chats:
             # find the most recently active chats
-            active_chats = sorted(
+            active_chats = set(sorted(
                 self.msgs.keys(),
                 key=self._last_active,
                 reverse=True
-            )[:max_chats]
+            )[:max_chats])
             # clear all other chats
             for chat_id in list(self.msgs):
                 if chat_id not in active_chats:
@@ -85,21 +96,22 @@ class MsgStore:
             self.dirty = True
         return cleared
 
-    def _last_active(self, chat_id: int):
+    def _last_active(self, chat_id: int) -> datetime:
         """Newest message date in a chat, for ranking. Empty chats sort last."""
-        dates = [
-            msg.date for msg in self.msgs[chat_id].values()
-            if getattr(msg, 'date', None)
-        ]
-        return max(dates) if dates else None
+        newest = _EPOCH_MIN
+        for msg in self.msgs[chat_id].values():
+            dt = getattr(msg, 'date', None)
+            if dt is None:
+                continue
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            if dt > newest:
+                newest = dt
+        return newest
 
     # --- background upkeep --------------------------------------------------
 
     def start_autosave(self):
-        """
-        Save on a timer instead of after every message, and prune while we are
-        at it -- `clear()` used to be dead code, so the store only ever grew.
-        """
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._upkeep())
         return self._task
@@ -119,7 +131,7 @@ class MsgStore:
                     since_prune = 0
                     self.clear()
                 if self.dirty:
-                    self.save()
+                    await self.save_async()
             except asyncio.CancelledError:
                 return
             except Exception:
@@ -127,13 +139,23 @@ class MsgStore:
 
     # --- persistence --------------------------------------------------------
 
+    def _snapshot(self) -> dict[int, dict[int, Message]]:
+        return {chat_id: dict(chat_msgs) for chat_id, chat_msgs in self.msgs.items()}
+
+    async def save_async(self):
+        path = f'{msg_data_dir}/msg.p'
+        snapshot = self._snapshot()
+        self.dirty = False
+        try:
+            await asyncio.to_thread(_dump_pickle, snapshot, path)
+        except (OSError, pickle.PicklingError) as e:
+            self.dirty = True
+            logging.error(f'[bot_store]\tCould not save: {e}')
+
     def save(self):
         path = f'{msg_data_dir}/msg.p'
-        tmp = f'{path}.tmp'
         try:
-            with open(tmp, 'wb') as f:
-                pickle.dump(self.msgs, f)
-            os.replace(tmp, path)
+            _dump_pickle(self._snapshot(), path)
             self.dirty = False
         except (OSError, pickle.PicklingError) as e:
             logging.error(f'[bot_store]\tCould not save: {e}')

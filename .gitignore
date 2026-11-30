@@ -9,6 +9,8 @@ patches
 .python-version
 uv.lock
 
+tests
+
 # the AI service's settings, keys included
 ai/config.toml
 # dumped into the working directory by Intel's GPU compiler when a kernel fails

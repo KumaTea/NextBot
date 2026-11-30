@@ -3,7 +3,7 @@ import logging
 from x.sync import start as start_mirror
 from func.wiki import fetch_wiki  # noqa -- used by the commented-out call below
 from handlers.register import register_handlers
-from common.data import TEMP_DIR, gpt_data_dir, msg_data_dir
+from common.data import TEMP_DIR, gemini_data_dir, gpt_data_dir, msg_data_dir
 from bot.session import bot, msg_store
 
 
@@ -31,6 +31,7 @@ async def resolve_self():
 async def starting():
     os.makedirs(gpt_data_dir, exist_ok=True)
     os.makedirs(msg_data_dir, exist_ok=True)
+    os.makedirs(gemini_data_dir, exist_ok=True)
     os.makedirs(TEMP_DIR, exist_ok=True)
 
     await resolve_self()

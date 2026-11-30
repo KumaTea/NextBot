@@ -1,6 +1,6 @@
 import os
 
-version = '4.2.3.496'
+version = '4.3.0'
 channel = 'local' if os.name == 'nt' else 'cloud'
 username = 'rbskbot'
 
@@ -9,7 +9,6 @@ old_kuma_id = 345060487
 kuma_id = 5273618487
 
 administrators = {old_kuma_id, kuma_id}
-gpt_admins = administrators
 
 # --- channel -> X mirror ----------------------------------------------------
 # Fixed, so they are spelled out here rather than in config.ini.
@@ -23,11 +22,15 @@ sync_group_id = -1001932978232  # @teasps
 x_user_id = 3703623798  # @KumaTea0
 x_username = 'KumaTea0'
 
-max_dialog = 10  # conversations
-max_chunk = 25  # characters
-min_edit_interval = 5  # seconds
+# --- chat & media limits ----------------------------------------------------
+max_dialog = 10  # turns kept in context
+hybrid_stream_delay = 1.5  # seconds before switching from typing to live edits
+min_edit_interval = 2.0  # seconds between live stream edits
 max_voice_len = 60  # seconds, for the automatic reaction
 max_transcribe_len = 30 * 60  # seconds, for an explicitly asked /transcribe
 
-gpt_model = 'gemini-3.1-flash-lite-preview'
-reasoning_model = 'gemini-3.1-flash-lite-preview'  # gemini-3-pro-preview has no free tier
+# --- default Gemini free-tier cascade (overridable in config.ini [openai]) --
+gpt_model = 'gemini-4-hydrogen'
+gpt_reasoning_effort = 'low'
+fallback_model = 'gemini-flash-lite-latest'
+fallback_reasoning_effort = 'minimal'

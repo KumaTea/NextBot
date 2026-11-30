@@ -37,10 +37,9 @@ def register_handlers():
 
     # group commands
     on_command(command_chat, bot_commands['chat'], in_group)
-    on_command(command_smart, bot_commands['smart'], in_group)
-    on_command(command_chat, bot_commands['debate'], in_group)
-    on_command(command_allow_gpt, ['allow_gpt'], in_group)
+    on_command(command_gemini, bot_commands['gemini'], in_group)
     on_command(command_wiki, ['wiki'], in_group)
+
     # the AI service's; these work in private chats as well
     on_command(command_ocr, bot_commands['ocr'])
     on_command(command_cap, bot_commands['cap'])

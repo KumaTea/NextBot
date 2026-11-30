@@ -13,7 +13,7 @@ import tempfile
 from typing import Optional
 
 import aiohttp
-from bot.session import bot, config
+from bot.session import bot, config, get_http_session
 
 
 def _endpoint() -> str:
@@ -45,12 +45,12 @@ class TooBig(ValueError):
 
 
 async def _post(path: str, form: aiohttp.FormData, timeout: aiohttp.ClientTimeout) -> dict:
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(f'{AI_API}{path}', data=form) as resp:
-            if resp.status != 200:
-                body = await resp.text()
-                raise RuntimeError(f'{path} returned {resp.status}: {body[:300]}')
-            return await resp.json()
+    session = get_http_session()
+    async with session.post(f'{AI_API}{path}', data=form, timeout=timeout) as resp:
+        if resp.status != 200:
+            body = await resp.text()
+            raise RuntimeError(f'{path} returned {resp.status}: {body[:300]}')
+        return await resp.json()
 
 
 def _check_size(media, limit: int):

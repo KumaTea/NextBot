@@ -1,4 +1,4 @@
-from bot.session import logging, msg_store
+from bot.session import close_http_session, gpt, logging, msg_store
 
 
 _stopped = False
@@ -23,3 +23,15 @@ def stopping():
     msg_store.stop_autosave()
     msg_store.save()
     logging.info('Stopping bot')
+
+
+async def aclose():
+    """Close async clients while the event loop is still running."""
+    try:
+        await close_http_session()
+    except Exception:
+        logging.exception('Could not close HTTP session cleanly')
+    try:
+        await gpt.close()
+    except Exception:
+        logging.exception('Could not close LLM client cleanly')
